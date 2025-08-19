@@ -235,43 +235,51 @@ class BoomButton(gui.UIFlatButton):
     def _get_game_view(self):
         return self._get_window().current_view
 
+    def set_flagged_style(self):
+        self._state = CellState.FLAGGED
+        self.text = '@'
+        self.style['normal'] = BUTTON_FLAGGED_STYLE
+
+    def set_boom_exposed_style(self):
+        self.disabled = True
+        self._state = CellState.BOOM
+        self.text = 'b'
+
+    def set_non_boom_exposed_style(self):
+        self.disabled = True
+        self._state = CellState.BLANK
+
+        if self._surrounding_booms > 0:
+            self.text = self._surrounding_booms
+
+    def set_hidden_style(self):
+        self._state = CellState.HIDDEN
+        self.text = ''
+        self.style['normal'] = BUTTON_NORMAL_STYLE
+
     def on_click(self, event):
         game_view = self._get_game_view()
         if not game_view.is_game_started:
             game_view.trigger_start_game()
 
-        # TODO: arcade not sending right click... not sure what to do
         if self._state == CellState.HIDDEN:
             # arcade isn't reporting a right-click, using shift+click for now
             if event.modifiers & key.MOD_SHIFT:
-                # TODO: write methods for changing styles between defined states
-                # toggle from hidden -> flagged
-                self._state = CellState.FLAGGED
-                self.text = '@'
-                self.style['normal'] = BUTTON_FLAGGED_STYLE
+                self.set_flagged_style()
 
                 # TODO if boom -> inform game of found boom, to keep track
             elif self._is_boom:
-                # expose boom
-                self.disabled = True
-                self._state = CellState.BOOM
-                self.text = 'b'
+                self.set_boom_exposed_style()
 
                 self._get_window().end_game()
             else:
-                # expose non-boom
-                self.disabled = True
-                self._state = CellState.BLANK
+                self.set_non_boom_exposed_style()
 
-                if self._surrounding_booms > 0:
-                    self.text = self._surrounding_booms
-                else:
+                if self._surrounding_booms <= 0:
                     self._get_boom_grid().handle_grid_button_click((self._grid_x, self._grid_y))
         elif self._state == CellState.FLAGGED:
             if event.modifiers & key.MOD_SHIFT:
-                self._state = CellState.HIDDEN
-                self.text = ''
-                self.style['normal'] = BUTTON_NORMAL_STYLE
+                self.set_hidden_style()
 
         # TODO: check for end of game: flagged all booms
 
