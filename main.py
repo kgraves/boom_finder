@@ -235,117 +235,7 @@ class BoomButton(gui.UIFlatButton):
     def _get_game_view(self):
         return self._get_window().current_view
 
-    # TODO: house logic in parent grid
-    # TODO: cache or passing boom_grid
-    def _get_button_from(self, row, col):
-        index = self._children_index_from(row, col)
-        return self._get_boom_grid().children[index]
-
-    # TODO: house logic in parent grid
-    def _children_index_from(self, row, col):
-        return (row * self._get_boom_grid().column_count) + col
-
-    # TODO: house logic in parent grid
-    def _is_outside_of_radius(self, current: T.Tuple[int, int], origin: T.Tuple[int, int], radius: int):
-        x_dist = abs(origin[0] - current[0])
-        y_dist = abs(origin[1] - current[1])
-        hypot_squared = (x_dist ** 2) + (y_dist ** 2)
-
-        return hypot_squared > (radius ** 2)
-
-    def _is_within_radius(self, current: T.Tuple[int, int], origin: T.Tuple[int, int], radius: int):
-        return not self._is_outside_of_radius(current, origin, radius)
-
-    # TODO: house logic in parent grid
-    def _is_within_grid(self, current: T.Tuple[int, int]):
-        col, row = current
-        boom_grid = self._get_boom_grid()
-
-        return (
-            row >= 0 and
-            row < boom_grid.row_count and
-            col >= 0 and
-            col < boom_grid.column_count
-        )
-
-    # TODO: house logic in parent grid
-    def expose_radius(self, origin: T.Tuple[int, int], radius=3):
-        window = self._get_window()
-        boom_grid = self._get_boom_grid()
-
-        origin_x, origin_y = origin
-        start_x = max(origin_x - radius, 0)
-        start_y = max(origin_y - radius, 0)
-        end_x = min(origin_x + radius, boom_grid.column_count)
-        end_y = min(origin_y + radius, boom_grid.row_count)
-
-        for row in range(start_y, end_y + 1):
-            for col in range(start_x, end_x + 1):
-                button = self._get_button_from(row, col)
-
-                if button._is_outside_of_radius((col, row), origin, radius):
-                    continue
-                elif button._is_boom:
-                    continue
-                else:
-                    text = button._surrounding_booms if button._surrounding_booms > 0 else ''
-                    button.text = text
-                    button.disabled = True
-                    button._state = CellState.BLANK
-
-    # def expose_radius(self, origin: T.Tuple[int, int], radius=3):
-    #     window = self._get_window()
-    #     visited = set()
-
-    #     # TODO: rewrite to be iterative, not recursive.
-    #     # TODO: current var should be button, current_pos is x, y tuple
-    #     def _expose_button_recurse(current: T.Tuple[int, int], origin: T.Tuple[int, int], radius: int):
-    #         if not self._is_within_grid(current):
-    #             return  # base case: fell off edge of grid
-
-    #         col, row = current
-    #         button = self._get_button_from(row, col)
-    #         # print(f'at {current} there are {button._surrounding_booms} booms')
-
-    #         if current in visited:
-    #             return  # base case: already visited
-    #         elif button._is_outside_of_radius(current, origin, radius):
-    #             return  # base case: outside of radius
-    #         elif button._is_boom:
-    #             pass
-    #         elif button._surrounding_booms > 0:
-    #             visited.add(current)
-
-    #             # expose
-    #             # col, row = current
-    #             # button = self._get_button_from(row, col)
-    #             button.disabled = True
-    #             button._state = CellState.BLANK
-    #             button.text = button._surrounding_booms
-
-    #             return  # base case: hit adjacent to booms
-    #         else:
-    #             visited.add(current)
-
-    #             # expose
-    #             # col, row = current
-    #             # button = self._get_button_from(row, col)
-    #             button.disabled = True
-    #             button._state = CellState.BLANK
-    #             # button.text = ''
-
-    #             # recurse 4 dirs: up, right, down, left
-    #             x, y = current
-    #             _expose_button_recurse((x, y - 1), origin, radius)
-    #             _expose_button_recurse((x + 1, y), origin, radius)
-    #             _expose_button_recurse((x, y + 1), origin, radius)
-    #             _expose_button_recurse((x - 1, y), origin, radius)
-
-    #     curr = (self._grid_x, self._grid_y)
-    #     return _expose_button_recurse(curr, origin, radius)
-
     def on_click(self, event):
-        # check if game is already started, if not trigger game start
         game_view = self._get_game_view()
         if not game_view.is_game_started:
             game_view.trigger_start_game()
@@ -354,6 +244,7 @@ class BoomButton(gui.UIFlatButton):
         if self._state == CellState.HIDDEN:
             # arcade isn't reporting a right-click, using shift+click for now
             if event.modifiers & key.MOD_SHIFT:
+                # TODO: write methods for changing styles between defined states
                 # toggle from hidden -> flagged
                 self._state = CellState.FLAGGED
                 self.text = '@'
@@ -375,8 +266,7 @@ class BoomButton(gui.UIFlatButton):
                 if self._surrounding_booms > 0:
                     self.text = self._surrounding_booms
                 else:
-                    # give a little info for blank cells; expose a radius of buttons, but not booms
-                    self.expose_radius((self._grid_x, self._grid_y))
+                    self._get_boom_grid().handle_grid_button_click((self._grid_x, self._grid_y))
         elif self._state == CellState.FLAGGED:
             if event.modifiers & key.MOD_SHIFT:
                 self._state = CellState.HIDDEN
@@ -419,6 +309,68 @@ class BoomGridLayout(gui.widgets.layout.UIGridLayout):
         boom_coords = self._generate_boom_coords()
         self._setup_grid_buttons(boom_coords)
         self._mark_surrounding_booms(boom_coords)
+
+    def _get_window(self):
+        return arcade.get_window()
+
+    def _get_game_view(self):
+        return self._get_window().current_view
+
+    def _get_button_from(self, row, col):
+        index = self._children_index_from(row, col)
+        return self.children[index]
+
+    def _children_index_from(self, row, col):
+        return (row * self.column_count) + col
+
+    def _is_outside_of_radius(self, current: T.Tuple[int, int], origin: T.Tuple[int, int], radius: int):
+        x_dist = abs(origin[0] - current[0])
+        y_dist = abs(origin[1] - current[1])
+        hypot_squared = (x_dist ** 2) + (y_dist ** 2)
+
+        return hypot_squared > (radius ** 2)
+
+    def _is_within_radius(self, current: T.Tuple[int, int], origin: T.Tuple[int, int], radius: int):
+        return not self._is_outside_of_radius(current, origin, radius)
+
+    def _is_within_grid(self, current: T.Tuple[int, int]):
+        col, row = current
+
+        return (
+            row >= 0 and
+            row < self.row_count and
+            col >= 0 and
+            col < self.column_count
+        )
+
+    def handle_grid_button_click(self, pos):
+        self.expose_radius(pos)
+
+    def expose_radius(self, origin: T.Tuple[int, int], radius=3):
+        window = self._get_window()
+
+        origin_x, origin_y = origin
+        start_x = max(origin_x - radius, 0)
+        start_y = max(origin_y - radius, 0)
+        end_x = min(origin_x + radius, self.column_count)
+        end_y = min(origin_y + radius, self.row_count)
+
+        for row in range(start_y, end_y + 1):
+            for col in range(start_x, end_x + 1):
+                if not self._is_within_grid((col, row)):
+                    continue
+
+                button = self._get_button_from(row, col)
+
+                if self._is_outside_of_radius((col, row), origin, radius):
+                    continue
+                elif button._is_boom:
+                    continue
+                else:
+                    text = button._surrounding_booms if button._surrounding_booms > 0 else ''
+                    button.text = text
+                    button.disabled = True
+                    button._state = CellState.BLANK
 
     def _random_coords(self, width, height):
         # NOTE: both randint() bounds are inclusive
@@ -463,12 +415,7 @@ class BoomGridLayout(gui.widgets.layout.UIGridLayout):
             for row in range(y-1, y+2):
                 for col in range(x-1, x+2):
                     # skip anything outside of the grid, edge cases
-                    if (
-                        row < 0 or
-                        col < 0 or
-                        row >= self.grid_height or
-                        col >= self.grid_width
-                    ):
+                    if not self._is_within_grid((col, row)):
                         continue
 
                     # don't mark just created boom
