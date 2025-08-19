@@ -1,7 +1,3 @@
-"""
-Boom Finder, a minesweeper clone
-"""
-
 import enum
 import random
 import typing as T
@@ -375,10 +371,7 @@ class BoomGridLayout(gui.widgets.layout.UIGridLayout):
                 elif button._is_boom:
                     continue
                 else:
-                    text = button._surrounding_booms if button._surrounding_booms > 0 else ''
-                    button.text = text
-                    button.disabled = True
-                    button._state = CellState.BLANK
+                    button.set_non_boom_exposed_style()
 
     def _random_coords(self, width, height):
         # NOTE: both randint() bounds are inclusive
