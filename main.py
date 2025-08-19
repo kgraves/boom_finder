@@ -99,8 +99,8 @@ class GameOverView(gui.UIView):
         self.setup(window)
 
     def setup(self, window: arcade.Window):
-        width = SCREEN_WIDTH / 4
-        height = SCREEN_HEIGHT / 4
+        width = SCREEN_WIDTH // 4
+        height = SCREEN_HEIGHT // 4
 
         inner_horz_box = gui.UIBoxLayout(
             x=0,
@@ -180,10 +180,8 @@ class MainMenuView(gui.UIView):
 
         self.add_widget(inner_vertical_box)
 
+    # TODO just for debugging during development
     def on_key_release(self, key, _):
-        # TODO: might or might not need this one... only if we want to allow for quit or menu, might just use buttons
-
-        # TODO just for debugging during development
         if key == arcade.key.Q:
             print('you pressed q, quitting the game!')
             self.window.close()
@@ -193,14 +191,14 @@ class BoomButton(gui.UIFlatButton):
     """A boom cell on the UI boom grid."""
 
     def __init__(self, *args, **kwargs):
-        self._grid_x = kwargs['grid_x']
-        self._grid_y = kwargs['grid_y']
-        self._surrounding_booms = kwargs.get('surrounding_booms', 0)
-        self._is_boom = kwargs.get('is_boom', False)
-        self._state = kwargs.get('boom_state', CellState.HIDDEN)
+        self.grid_x = kwargs['grid_x']
+        self.grid_y = kwargs['grid_y']
+        self.surrounding_booms = kwargs.get('surrounding_booms', 0)
+        self.is_boom = kwargs.get('is_boom', False)
+        self.state = kwargs.get('boom_state', CellState.HIDDEN)
 
         disabled_style = BUTTON_EXPOSED_STYLE
-        if self._is_boom:
+        if self.is_boom:
             disabled_style = BUTTON_BOOM_EXPOSED_STYLE
 
         kwargs['style'] = {
@@ -232,24 +230,24 @@ class BoomButton(gui.UIFlatButton):
         return self._get_window().current_view
 
     def set_flagged_style(self):
-        self._state = CellState.FLAGGED
+        self.state = CellState.FLAGGED
         self.text = '@'
         self.style['normal'] = BUTTON_FLAGGED_STYLE
 
     def set_boom_exposed_style(self):
         self.disabled = True
-        self._state = CellState.BOOM
+        self.state = CellState.BOOM
         self.text = 'b'
 
     def set_non_boom_exposed_style(self):
         self.disabled = True
-        self._state = CellState.BLANK
+        self.state = CellState.BLANK
 
-        if self._surrounding_booms > 0:
-            self.text = self._surrounding_booms
+        if self.surrounding_booms > 0:
+            self.text = self.surrounding_booms
 
     def set_hidden_style(self):
-        self._state = CellState.HIDDEN
+        self.state = CellState.HIDDEN
         self.text = ''
         self.style['normal'] = BUTTON_NORMAL_STYLE
 
@@ -258,22 +256,22 @@ class BoomButton(gui.UIFlatButton):
         if not game_view.is_game_started:
             game_view.trigger_start_game()
 
-        if self._state == CellState.HIDDEN:
+        if self.state == CellState.HIDDEN:
             # arcade isn't reporting a right-click, using shift+click for now
             if event.modifiers & key.MOD_SHIFT:
                 self.set_flagged_style()
 
                 # TODO if boom -> inform game of found boom, to keep track
-            elif self._is_boom:
+            elif self.is_boom:
                 self.set_boom_exposed_style()
 
                 self._get_window().end_game()
             else:
                 self.set_non_boom_exposed_style()
 
-                if self._surrounding_booms <= 0:
-                    self._get_boom_grid().handle_grid_button_click((self._grid_x, self._grid_y))
-        elif self._state == CellState.FLAGGED:
+                if self.surrounding_booms <= 0:
+                    self._get_boom_grid().handle_grid_button_click((self.grid_x, self.grid_y))
+        elif self.state == CellState.FLAGGED:
             if event.modifiers & key.MOD_SHIFT:
                 self.set_hidden_style()
 
@@ -368,7 +366,7 @@ class BoomGridLayout(gui.widgets.layout.UIGridLayout):
 
                 if self._is_outside_of_radius((col, row), origin, radius):
                     continue
-                elif button._is_boom:
+                elif button.is_boom:
                     continue
                 else:
                     button.set_non_boom_exposed_style()
@@ -408,25 +406,20 @@ class BoomGridLayout(gui.widgets.layout.UIGridLayout):
                 self.add(button, column=col, row=row)
 
     def _mark_surrounding_booms(self, boom_coords):
-        # mark _surroudning_booms for buttons that surround booms
         for x, y in boom_coords:
             btn = self._get_button(y, x)
 
-            # increment surrounding cells boom counts, where not a boom
             for row in range(y-1, y+2):
                 for col in range(x-1, x+2):
-                    # skip anything outside of the grid, edge cases
                     if not self._is_within_grid((col, row)):
                         continue
 
-                    # don't mark just created boom
                     if row == y and col == x:
                         continue
 
-                    # don't increment surrounding boom cells
                     btn = self._get_button(row, col)
-                    if not btn._is_boom:
-                        btn._surrounding_booms += 1
+                    if not btn.is_boom:
+                        btn.surrounding_booms += 1
 
     def _get_button(self, row, col):
         index = self._children_index(row, col)
