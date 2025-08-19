@@ -453,22 +453,25 @@ class GameView(gui.UIView):
 
     def trigger_start_game(self):
         self.is_game_started = True
-        self.start_time = clock.GLOBAL_CLOCK.time
+        self.start_time = int(clock.GLOBAL_CLOCK.time)
+        self._last_time = self.start_time
+        # self.clock = clock.Clock(tick_speed=0.1)
 
     def on_update(self, delta_time):
-        # TODO: noticed slight lagginess after adding timer, check it out
         if self.is_game_started:
-            elapsed = int(clock.GLOBAL_CLOCK.time_since(self.start_time))
-            self.timer_label.text = elapsed
+            current_time = int(clock.GLOBAL_CLOCK.time)
+
+            # NOTE: updating the UI on every on_update call creates major laginess. Only update when needed.
+            if self._last_time < current_time:
+                self.timer_label.text = current_time
+                self._last_time = current_time
 
         super().on_update(delta_time)
 
     def _setup_timer_label(self):
         self.timer_label = gui.UILabel(
             text='0',
-            # x=WINDOW_WIDTH // 2,
             x=self.window.width - 200,
-            # y=WINDOW_HEIGHT - 50,
             y=self.window.height - 50,
             # TODO: set background color so it looks distinct from background, maybe inset?
             # color=arcade.color.WHITE,
@@ -478,7 +481,6 @@ class GameView(gui.UIView):
         self.add_widget(self.timer_label)
 
     def _setup_boom_grid(self):
-        # TODO: create BoomGrid object that houses all logic for setting up booms and delegating actions to booms
         self.boom_grid = BoomGridLayout(
             x=0,
             y=0,
@@ -489,7 +491,6 @@ class GameView(gui.UIView):
             row_count=self.grid_height,
         )
 
-        # move rendering logic elsewhere? right now kind of intertwined
         anchor = gui.UIAnchorLayout(
             x=0,
             y=0,
@@ -503,18 +504,7 @@ class GameView(gui.UIView):
         anchor.add(self.boom_grid)
         self.add_widget(anchor)
 
-    # TODO: need to use this on a parent View object to implement right-click functionality... kinda weird...
-    # def on_mouse_press(self, x, y, button, modifiers):
-    #     import pdb; pdb.set_trace()
-    #     if button == arcade.MOUSE_BUTTON_RIGHT:
-    #         self._right_mouse_clicked = True
-
-    #     super().on_mouse_press(x, y, button, modifiers)
-
     def on_key_release(self, key, _):
-        # TODO: might or might not need this one... only if we want to allow for quit or menu, might just use buttons
-        pass
-
         # TODO just for debugging during development
         if key == arcade.key.Q:
             print('you pressed q, quitting the game!')
