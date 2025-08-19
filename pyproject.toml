@@ -1,0 +1,65 @@
+# stolen from https://github.com/pypa/sampleproject/blob/main/pyproject.toml
+
+# Guide (user-friendly):
+# https://packaging.python.org/en/latest/guides/writing-pyproject-toml/
+
+# Specification (technical, formal):
+# https://packaging.python.org/en/latest/specifications/pyproject-toml/
+
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+
+[project]
+name = "boom_finder_py"
+
+version = "0.0.1"
+
+description = "Boom finder game"
+
+readme = "README.md"
+
+requires-python = ">=3.10"
+
+license = { file = "LICENSE.txt" }
+
+authors = [{ name = "kg"}]
+
+maintainers = [
+  { name = "kg" },
+]
+
+classifiers = [
+  # How mature is this project? Common values are
+  #   3 - Alpha
+  #   4 - Beta
+  #   5 - Production/Stable
+  "Development Status :: 3 - Alpha",
+
+  # Pick your license as you wish
+  # "License :: OSI Approved :: MIT License",
+
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3 :: Only",
+]
+
+# TODO read the following:
+# https://packaging.python.org/discussions/install-requires-vs-requirements/
+dependencies = ["arcade"]
+
+# [project.optional-dependencies]
+# dev = ["check-manifest"]
+# test = ["coverage"]
+
+# # This is configuration specific to the `setuptools` build backend.
+# # If you are using a different build backend, you will need to change this.
+# [tool.setuptools]
+# # If there are data files included in your packages that need to be
+# # installed, specify them here.
+# package-data = { "sample" = ["*.dat"] }
