@@ -71,13 +71,13 @@ class GameState(enum.Enum):
     # OPTIONS = X
     GAME = 2
     GAME_OVER = 3
+    WIN = 4
 
 class CellState(enum.Enum):
     HIDDEN = 1
     FLAGGED = 2
-    QUESTIONED = 3
+    QUESTIONED = 3  # TODO: not currently used, delete?
     BLANK = 4
-    # TODO: another state for number flagged, for display purposes?
     BOOM = 5
 
 
@@ -160,6 +160,52 @@ class ClockStyledLabel(StyledLabel):
     #         return "normal"
 
 
+
+
+class GameWinView(gui.UIView):
+    def __init__(self, window: arcade.Window):
+        super().__init__()
+
+        self.setup(window)
+
+    def setup(self, window: arcade.Window):
+        width = SCREEN_WIDTH // 4
+        height = SCREEN_HEIGHT // 4
+
+        inner_horz_box = gui.UIBoxLayout(
+            x=0,
+            y=0,
+            width=width,
+            height=height,
+            vertical=True,
+            align={'x': 'center', 'y': 'center'},
+            size_hint=(1, 0.6),
+        )
+
+        inner_horz_box.add(
+            gui.UILabel(
+                text='Woo hoo! you didn\'t boom',
+                text_color=arcade.color.RED,
+                font_size=25,
+            )
+        )
+
+        # TODO: style buttons, was breaking with kwarg 'style={....}', not sure why...
+        new_game_button = gui.UIFlatButton(width=200, height=40, text='new game')
+        quit_button = gui.UIFlatButton(width=200, height=40, text='quit')
+
+        @new_game_button.event('on_click')
+        def on_click_new_game_button(event):
+            self.window.start_game()
+
+        @quit_button.event('on_click')
+        def on_click_exit_button(event):
+            arcade.exit()
+
+        inner_horz_box.add(new_game_button)
+        inner_horz_box.add(quit_button)
+
+        self.add_widget(inner_horz_box)
 
 
 class GameOverView(gui.UIView):
@@ -330,11 +376,9 @@ class BoomButton(gui.UIFlatButton):
             # arcade isn't reporting a right-click, using shift+click for now
             if event.modifiers & key.MOD_SHIFT:
                 self.set_flagged_style()
-
-                # TODO if boom -> inform game of found boom, to keep track
+                self._get_boom_grid().handle_flagged((self.grid_x, self.grid_y), self.is_boom)
             elif self.is_boom:
                 self.set_boom_exposed_style()
-
                 self._get_window().end_game()
             else:
                 self.set_non_boom_exposed_style()
@@ -344,12 +388,12 @@ class BoomButton(gui.UIFlatButton):
         elif self.state == CellState.FLAGGED:
             if event.modifiers & key.MOD_SHIFT:
                 self.set_hidden_style()
-
-        # TODO: check for end of game: flagged all booms
+                self._get_boom_grid().handle_unflagged((self.grid_x, self.grid_y), self.is_boom)
 
         super().on_click(event)
 
 
+# TODO: separate presentation vs game logic into separate classes.
 class BoomGridLayout(gui.widgets.layout.UIGridLayout):
     def __init__(
         self,
@@ -372,15 +416,17 @@ class BoomGridLayout(gui.widgets.layout.UIGridLayout):
         )
 
         self.boom_count = 30
+        self.flagged_booms = 0
+        self.correctly_flagged_booms = 0
         self.grid_width = 30
         self.grid_height = 30
 
         self.setup()
 
     def setup(self):
-        boom_coords = self._generate_boom_coords()
-        self._setup_grid_buttons(boom_coords)
-        self._mark_surrounding_booms(boom_coords)
+        self._boom_coords = self._generate_boom_coords()
+        self._setup_grid_buttons(self._boom_coords)
+        self._mark_surrounding_booms(self._boom_coords)
 
     def _get_window(self):
         return arcade.get_window()
@@ -417,6 +463,23 @@ class BoomGridLayout(gui.widgets.layout.UIGridLayout):
 
     def handle_grid_button_click(self, pos):
         self.expose_radius(pos)
+
+    def handle_flagged(self, pos, is_boom):
+        if is_boom:
+            self.correctly_flagged_booms += 1
+
+        self.flagged_booms += 1
+        self._get_game_view().update_flagged(self.flagged_booms)
+
+        if self.correctly_flagged_booms == self.boom_count:
+            self._get_window().win_game()
+
+    def handle_unflagged(self, pos, is_boom):
+        if is_boom:
+            self.correctly_flagged_booms -= 1
+
+        self.flagged_booms -= 1
+        self._get_game_view().update_flagged(self.flagged_booms)
 
     def expose_radius(self, origin: T.Tuple[int, int], radius=3):
         window = self._get_window()
@@ -457,9 +520,6 @@ class BoomGridLayout(gui.widgets.layout.UIGridLayout):
         return coords
 
     def _setup_grid_buttons(self, boom_coords):
-        # TODO: could build a 2d list grid and do marking there, then translate into UI elements.
-        #
-        # Run through grid bounds, setup buttons in GridLayout.
         for row in range(self.grid_height):
             for col in range(self.grid_width):
                 is_boom = True if (col, row) in boom_coords else False
@@ -512,6 +572,7 @@ class GameView(gui.UIView):
         self.is_game_started = False
 
         self._setup_timer_label()
+        self._setup_flagged_label()
         self._setup_boom_grid()
 
     def trigger_start_game(self):
@@ -520,16 +581,19 @@ class GameView(gui.UIView):
         self._last_time = self.start_time
 
     def on_update(self, delta_time):
-        if self.is_game_started:
-            current_time = int(clock.GLOBAL_CLOCK.time)
-
-            # TODO: something is off about this math. To repro wait before clicking first bomb, see initial time > 1.
-            # NOTE: updating the UI on every on_update call creates major laginess. Only update when needed.
-            if self._last_time < current_time:
-                self.timer_label.text = current_time
-                self._last_time = current_time
-
         super().on_update(delta_time)
+
+        if self.is_game_started:
+            current_game_time = int(clock.GLOBAL_CLOCK.time) - self.start_time
+            last_time = self._last_time - self.start_time
+
+            # NOTE: updating the UI on every on_update call creates major laginess. Only update when needed.
+            if last_time < current_game_time:
+                self.timer_label.text = current_game_time
+                self._last_time = current_game_time
+
+    def update_flagged(self, number):
+        self.flagged_label.text = number
 
     def _setup_timer_label(self):
         self.timer_label = ClockStyledLabel(
@@ -542,6 +606,18 @@ class GameView(gui.UIView):
             style=ClockStyledLabel.DEFAULT_STYLE,
         )
         self.add_widget(self.timer_label)
+
+    def _setup_flagged_label(self):
+        self.flagged_label = ClockStyledLabel(
+            text='0',
+            x=self.window.width - 200,
+            y=self.window.height - 100,
+            text_color=arcade.color.BLUE,
+            font_size=30,
+            anchor_x='left',
+            style=ClockStyledLabel.DEFAULT_STYLE,
+        )
+        self.add_widget(self.flagged_label)
 
     def _setup_boom_grid(self):
         self.boom_grid = BoomGridLayout(
@@ -562,7 +638,6 @@ class GameView(gui.UIView):
             vertical=False,
             align={'x': 'center', 'y': 'center'},
             size_hint=(1, 1),
-            style=DEBUG_WIDGET_STYLE,
         )
         anchor.add(self.boom_grid)
         self.add_widget(anchor)
@@ -595,6 +670,12 @@ class BoomFinder(arcade.Window):
         """Restart game after a game over."""
         # TODO: if not special logic emerges, just call start_game directly and remove this.
         self.start_game()
+
+    def win_game(self):
+        """End game with a win."""
+        self.current_game_state = GameState.WIN
+        self.current_game_view = GameWinView(self)
+        self.show_view(self.current_game_view)
 
     def end_game(self):
         """Ends game when a boom is exposed."""
