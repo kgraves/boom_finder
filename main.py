@@ -2,7 +2,7 @@ import enum
 import random
 import typing as T
 
-from collections import Counter
+from dataclasses import dataclass
 
 import arcade
 from arcade import gui
@@ -65,17 +65,6 @@ BUTTON_FLAGGED_STYLE = gui.widgets.buttons.UIFlatButtonStyle(
     border_width=1,
 )
 
-# TODO: test style for highlighting widget bounds.
-#       For some reason this style hasn't been working...
-DEBUG_WIDGET_STYLE = gui.widgets.buttons.UIFlatButtonStyle(
-    # font_size=12,
-    # font_name='arial',
-    font_color=arcade.color.RED,
-    bg=arcade.color.YELLOW,
-    border=arcade.color.RED,
-    border_width=5,
-)
-
 
 class GameState(enum.Enum):
     MAIN = 1
@@ -90,6 +79,87 @@ class CellState(enum.Enum):
     BLANK = 4
     # TODO: another state for number flagged, for display purposes?
     BOOM = 5
+
+
+class StyledLabel(gui.UIStyledWidget, gui.UILabel):
+    @dataclass
+    class UIStyle(gui.UIStyleBase):
+        pass
+
+    DEFAULT_STYLE = {
+        "normal": UIStyle(),
+        "hover": UIStyle(),
+        "press": UIStyle(),
+        "disabled": UIStyle()
+    }
+
+    def get_current_state(self):
+        if self.disabled:
+            return "disabled"
+        elif self.pressed:
+            return "press"
+        elif self.hovered:
+            return "hover"
+        else:
+            return "normal"
+
+
+# TODO: The whole reaosn for creating this is to be able to style labels, but it's not working...
+#       Even following what they suggest in their docs.
+#       https://api.arcade.academy/en/stable/programming_guide/gui/style.html#advanced
+class ClockStyledLabel(StyledLabel):
+    @dataclass
+    class ClockUIStyle(gui.UIStyleBase):
+        color: T.Any = arcade.color.PINK
+        bg: T.Any = arcade.color.PINK
+        border: T.Any = arcade.color.DARK_RED
+        border_width: T.Any = 5
+
+    DEFAULT_STYLE = {
+        "normal": ClockUIStyle(
+            color=arcade.color.PINK,
+            bg=arcade.color.PINK,
+            border=arcade.color.DARK_RED,
+            border_width=5,
+        ),
+        "hover": ClockUIStyle(
+            color=arcade.color.PINK,
+            bg=arcade.color.PINK,
+            border=arcade.color.DARK_RED,
+            border_width=5,
+        ),
+        "press": ClockUIStyle(
+            color=arcade.color.PINK,
+            bg=arcade.color.PINK,
+            border=arcade.color.DARK_RED,
+            border_width=5,
+        ),
+        "disabled": ClockUIStyle(
+            color=arcade.color.PINK,
+            bg=arcade.color.PINK,
+            border=arcade.color.DARK_RED,
+            border_width=5,
+        )
+    }
+
+    # DEFAULT_STYLE = {
+    #     "normal": UIStyle(),
+    #     "hover": UIStyle(),
+    #     "press": UIStyle(),
+    #     "disabled": UIStyle()
+    # }
+
+    # def get_current_state(self):
+    #     if self.disabled:
+    #         return "disabled"
+    #     elif self.pressed:
+    #         return "press"
+    #     elif self.hovered:
+    #         return "hover"
+    #     else:
+    #         return "normal"
+
+
 
 
 class GameOverView(gui.UIView):
@@ -448,12 +518,12 @@ class GameView(gui.UIView):
         self.is_game_started = True
         self.start_time = int(clock.GLOBAL_CLOCK.time)
         self._last_time = self.start_time
-        # self.clock = clock.Clock(tick_speed=0.1)
 
     def on_update(self, delta_time):
         if self.is_game_started:
             current_time = int(clock.GLOBAL_CLOCK.time)
 
+            # TODO: something is off about this math. To repro wait before clicking first bomb, see initial time > 1.
             # NOTE: updating the UI on every on_update call creates major laginess. Only update when needed.
             if self._last_time < current_time:
                 self.timer_label.text = current_time
@@ -462,14 +532,14 @@ class GameView(gui.UIView):
         super().on_update(delta_time)
 
     def _setup_timer_label(self):
-        self.timer_label = gui.UILabel(
+        self.timer_label = ClockStyledLabel(
             text='0',
             x=self.window.width - 200,
             y=self.window.height - 50,
-            # TODO: set background color so it looks distinct from background, maybe inset?
-            # color=arcade.color.WHITE,
+            text_color=arcade.color.RED,
             font_size=30,
             anchor_x='left',
+            style=ClockStyledLabel.DEFAULT_STYLE,
         )
         self.add_widget(self.timer_label)
 
