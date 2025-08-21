@@ -142,25 +142,6 @@ class ClockStyledLabel(StyledLabel):
         )
     }
 
-    # DEFAULT_STYLE = {
-    #     "normal": UIStyle(),
-    #     "hover": UIStyle(),
-    #     "press": UIStyle(),
-    #     "disabled": UIStyle()
-    # }
-
-    # def get_current_state(self):
-    #     if self.disabled:
-    #         return "disabled"
-    #     elif self.pressed:
-    #         return "press"
-    #     elif self.hovered:
-    #         return "hover"
-    #     else:
-    #         return "normal"
-
-
-
 
 class GameWinView(gui.UIView):
     def __init__(self, window: arcade.Window):
